@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+- **The coverage floor of the tests follows the measured value:** it goes from 90 to 93 percent, so a drop in the coverage of the tests is caught by the CI.
+
 ## [0.2.7] - The SDK is pinned to its 0.7.6 release
 
 - **The SDK is pinned to its 0.7.6 release:** the dependency line of `pyproject.toml` and the workflows name the tag `v0.7.6` instead of a commit. With a key file for the global stop, the shared guard of that release keeps the newest signed announcement it accepted on disk across restarts.
