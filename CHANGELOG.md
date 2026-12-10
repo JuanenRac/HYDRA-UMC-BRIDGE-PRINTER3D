@@ -2,13 +2,17 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.2.8] - Hardening and fixes
 
 - **The SDK is pinned to its release 0.8.0.0:** every reference to HYDRA-UMC-SDK in this repository (dependency and workflows) names that tag.
 
 - **The API key of Moonraker is never sent to another address:** a redirect was followed by default and took `X-Api-Key` with it, even to another host, and turned a `POST` into a `GET`. `moonraker.follow_redirects` is now `false` by default; set to `true`, a redirect is followed without the key when the scheme, host or port changes.
 
 - **The coverage floor of the tests follows the measured value:** it goes from 90 to 93 percent, so a drop in the coverage of the tests is caught by the CI.
+
+## [0.2.8]
+
+- Successful incremental build: synchronized package metadata and `hydra-umc.project.json`.
 
 ## [0.2.7] - The SDK is pinned to its 0.7.6 release
 
