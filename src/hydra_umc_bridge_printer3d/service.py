@@ -63,7 +63,7 @@ class MqttSettings:
 @dataclass(frozen=True)
 class MoonrakerSettings:
     url: str | None = None
-    follow_redirects: bool = True
+    follow_redirects: bool = False
 
 
 @dataclass(frozen=True)
@@ -133,7 +133,7 @@ def parse_config(data: dict) -> ServiceConfig:
 
     moon_table = _table(data, "moonraker")
     _only(moon_table, {"url", "follow_redirects"}, "moonraker")
-    moonraker = MoonrakerSettings(_kind(moon_table, "url", str, "moonraker"), _kind(moon_table, "follow_redirects", bool, "moonraker", True))
+    moonraker = MoonrakerSettings(_kind(moon_table, "url", str, "moonraker"), _kind(moon_table, "follow_redirects", bool, "moonraker", False))
     if not moonraker.url:
         raise ConfigError("moonraker.url is required")
     if not moonraker.url.startswith(("http://", "https://")):

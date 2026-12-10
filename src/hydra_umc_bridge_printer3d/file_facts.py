@@ -47,7 +47,7 @@ def profile_from_header(head: bytes) -> str | None:
 class MoonrakerFileFacts:
     """`FileFacts` callable: `facts(filename)` is `(sha256, profile_id)`, either None when it cannot be told."""
 
-    def __init__(self, base_url: str, api_key: str | None = None, *, max_bytes: int = DEFAULT_MAX_BYTES, follow_redirects: bool = True, timeout_seconds: float = 10.0) -> None:
+    def __init__(self, base_url: str, api_key: str | None = None, *, max_bytes: int = DEFAULT_MAX_BYTES, follow_redirects: bool = False, timeout_seconds: float = 10.0) -> None:
         self._base_url = base_url
         self._api_key = api_key
         self._max_bytes = max_bytes

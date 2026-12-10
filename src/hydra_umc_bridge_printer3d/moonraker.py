@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Callable
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urlparse
-from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+from urllib.parse import urlencode, urlparse, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from hydra_umc_sdk.bridge_contract import BridgeJob, CellState, GateDecision, JobPhase, MachineState, evaluate_job
 
@@ -89,14 +89,31 @@ class _RefuseRedirects(HTTPRedirectHandler):
         return None
 
 
+def _origin(url: str) -> tuple[str, str, int | None]:
+    parts = urlsplit(url)
+    return parts.scheme, (parts.hostname or ""), parts.port or {"http": 80, "https": 443}.get(parts.scheme)
+
+
+class _KeepKeyAtHome(HTTPRedirectHandler):
+    """Follows a redirect, but the API key goes only to the scheme, host and port it was written for."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]  # noqa: ANN001
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is not None and _origin(req.full_url) != _origin(newurl):
+            for name in list(redirected.headers):
+                if name.lower() in ("x-api-key", "authorization"):
+                    del redirected.headers[name]
+        return redirected
+
+
 _STRICT_OPENER = build_opener(_RefuseRedirects())
+_FOLLOWING_OPENER = build_opener(_KeepKeyAtHome())
 
 
-def _open(request: Request, timeout_seconds: float, follow_redirects: bool = True):  # type: ignore[no-untyped-def]
-    """`urlopen` as it always was, or, with `follow_redirects` off, an opener that stops at the first redirect."""
-    if follow_redirects:
-        return urlopen(request, timeout=timeout_seconds)  # nosec B310
-    return _STRICT_OPENER.open(request, timeout=timeout_seconds)  # nosec B310
+def _open(request: Request, timeout_seconds: float, follow_redirects: bool = False):  # type: ignore[no-untyped-def]
+    """An opener that stops at the first redirect (the default) or, with `follow_redirects` on, follows it without taking the key to another address."""
+    opener = _FOLLOWING_OPENER if follow_redirects else _STRICT_OPENER
+    return opener.open(request, timeout=timeout_seconds)  # nosec B310
 
 
 def _redirect_text(code: int) -> str:
@@ -106,7 +123,7 @@ def _redirect_text(code: int) -> str:
 class MoonrakerProbe:
     """Small stdlib probe for Moonraker's documented `/printer/info` endpoint."""
 
-    def __init__(self, api_key: str | None = None, single_request: bool | None = None, follow_redirects: bool = True) -> None:
+    def __init__(self, api_key: str | None = None, single_request: bool | None = None, follow_redirects: bool = False) -> None:
         self._api_key = api_key
         self._follow_redirects = follow_redirects
         # None follows HYDRA_UMC_PRINTER3D_SINGLE_REQUEST (off unless it is "1")
@@ -270,7 +287,7 @@ class MoonrakerProbe:
         timeout_seconds: float,
         parser: Callable[[dict[str, object]], "PrinterStatus | None"],
         api_key: str | None = None,
-        follow_redirects: bool = True,
+        follow_redirects: bool = False,
     ) -> "PrinterStatus | None":
         # Shared transport for both /printer/info and /printer/objects/query -
         # the same real failure modes (unreachable, malformed, oversized)
@@ -336,7 +353,7 @@ class MoonrakerJobControl:
     manifest has always said.
     """
 
-    def __init__(self, api_key: str | None = None, follow_redirects: bool = True) -> None:
+    def __init__(self, api_key: str | None = None, follow_redirects: bool = False) -> None:
         self._api_key = api_key
         self._follow_redirects = follow_redirects
 
@@ -447,7 +464,7 @@ class MoonrakerJobControl:
         timeout_seconds: float,
         params: dict[str, str] | None,
         api_key: str | None = None,
-        follow_redirects: bool = True,
+        follow_redirects: bool = False,
     ) -> JobCommandResult:
         normalized_base_url, problem = _normalize_base_url(base_url)
         if normalized_base_url is None:

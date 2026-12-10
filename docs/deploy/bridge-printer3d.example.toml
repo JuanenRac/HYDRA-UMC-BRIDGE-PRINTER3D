@@ -14,8 +14,9 @@ client_id = "hydra-umc-bridge-printer3d"
 # Where Moonraker answers (required: the service does not start without it).
 [moonraker]
 url = "http://127.0.0.1:7125"
-# true (the default) follows a redirect of Moonraker, as before; false refuses it with its reason, so a start is never sent on to another address
-# follow_redirects = true
+# false (the default) refuses a redirect of Moonraker with its reason, so a command is never sent on to another address; true follows it (the API key
+# still goes only to the address written above)
+# follow_redirects = false
 
 # With HYDRA_UMC_PRINTER3D_COMMAND_CORRELATION=1 a start may name the sha256 and the profile of its file. Moonraker reports neither, so the bridge downloads the file
 # (kept by name and modification time) to compute the sha256 and reads the profile from a header comment "; hydra_profile: <id>"; a file without it has no profile.

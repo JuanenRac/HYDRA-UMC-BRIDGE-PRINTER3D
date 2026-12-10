@@ -17,9 +17,11 @@ class _Target(BaseHTTPRequestHandler):
     """Where a redirect points to: it records every request it gets."""
 
     seen: list[tuple[str, str]] = []
+    keys: list[str | None] = []
 
     def _answer(self):
         type(self).seen.append((self.command, self.path))
+        type(self).keys.append(self.headers.get("X-Api-Key"))
         if self.path.startswith("/printer/objects/query"):
             body = json.dumps({"result": {"status": {"print_stats": {"state": "standby"}}}}).encode()
         else:
@@ -59,6 +61,7 @@ def _redirector(target_port: int):
 class RedirectTests(unittest.TestCase):
     def setUp(self):
         _Target.seen = []
+        _Target.keys = []
         self.target = ThreadingHTTPServer(("127.0.0.1", 0), _Target)
         self.redirector_class = _redirector(self.target.server_address[1])
         self.redirector = ThreadingHTTPServer(("127.0.0.1", 0), self.redirector_class)
@@ -71,10 +74,17 @@ class RedirectTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
-    def test_a_redirect_is_followed_by_default_as_it_always_was(self):
-        status = MoonrakerProbe(single_request=False).fetch(self.base)
+    def test_a_redirect_is_not_followed_by_default(self):
+        status = MoonrakerProbe("k" * 32, single_request=False).fetch(self.base)
+        self.assertEqual(status.state, MachineState.OFFLINE)
+        self.assertFalse(MoonrakerJobControl("k" * 32).pause_job(self.base).executed)
+        self.assertEqual(_Target.seen, [])
+
+    def test_a_followed_redirect_does_not_take_the_key_to_another_address(self):
+        status = MoonrakerProbe("k" * 32, single_request=False, follow_redirects=True).fetch(self.base)
         self.assertEqual(status.state, MachineState.IDLE)
-        self.assertTrue(any(path.startswith("/printer/info") for _, path in _Target.seen))
+        self.assertTrue(_Target.keys)
+        self.assertEqual(set(_Target.keys), {None})
 
     def test_with_following_off_the_readiness_reading_stops_at_the_redirect(self):
         status = MoonrakerProbe(single_request=False, follow_redirects=False).fetch(self.base)
@@ -105,8 +115,8 @@ class RedirectTests(unittest.TestCase):
 
     def test_the_configuration_key(self):
         base = {"mqtt": {"host": "127.0.0.1"}}
-        self.assertTrue(parse_config(dict(base, moonraker={"url": "http://127.0.0.1:7125"})).moonraker.follow_redirects)
-        self.assertFalse(parse_config(dict(base, moonraker={"url": "http://127.0.0.1:7125", "follow_redirects": False})).moonraker.follow_redirects)
+        self.assertFalse(parse_config(dict(base, moonraker={"url": "http://127.0.0.1:7125"})).moonraker.follow_redirects)
+        self.assertTrue(parse_config(dict(base, moonraker={"url": "http://127.0.0.1:7125", "follow_redirects": True})).moonraker.follow_redirects)
         for bad in ("false", 0, None):
             with self.subTest(bad=bad), self.assertRaises(ConfigError):
                 parse_config(dict(base, moonraker={"url": "http://127.0.0.1:7125", "follow_redirects": bad}))
