@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Deterministic tests of exact limits and failures: the verdict of a command (only a boolean `true` allows), the cut of the job key at its limit, the execution and fleet messages (time that is a boolean, a float or text), the limits of the heartbeat interval, the artifact inspection (empty file, zero or negative allowance, case of the names, edge of the preview window) and the profile match with an identifier that is not text.
+
 ### Changed
 
 - The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
