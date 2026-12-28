@@ -30,4 +30,4 @@ those cases skip themselves there and run in the normal test run on a machine th
 
 ## What it cannot show
 
-A real Moonraker and Klipper installation, a real printer with heaters and motion, and the behaviour of a real emergency stop. The hardware row of the status table therefore stays at "simulated" until a person has run the bridge on a real setup.
+A real Moonraker and Klipper installation, a real printer with heaters and motion, and the behaviour of a real emergency stop. The maintainer has moved a real 3D printer through this bridge; the details of that run are not recorded, and it is not part of this simulation bench.
