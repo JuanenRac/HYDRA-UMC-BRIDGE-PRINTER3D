@@ -77,7 +77,7 @@
       "title": "Moonraker / Klipper",
       "lines": [
         "HTTP API with an optional",
-        "X-Api-Key; no real printer yet"
+        "X-Api-Key"
       ],
       "title_size": 12
     }
@@ -112,5 +112,5 @@
       "level": "untested"
     }
   ],
-  "footer": "Tested against a local stand-in for Moonraker; no real printer was driven."
+  "footer": "Tests use a local stand-in for Moonraker; the maintainer has moved a real 3D printer."
 }
