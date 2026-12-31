@@ -270,6 +270,40 @@ class DispatcherTests(unittest.TestCase):
             release.set()
             dispatcher.close()
 
+    def test_the_emergency_stop_does_not_wait_for_a_slow_pause_or_cancel(self):
+        for emergency, environment in (("cmd/emergency_stop", {}), ("cmd/stop", {"HYDRA_UMC_PRINTER3D_STOP_ACTION": "emergency_stop"})):
+            release = threading.Event()
+            started = threading.Event()
+            answered = threading.Event()
+
+            class Bridge:
+                def handle_message(self, topic, payload, *, retained=False):
+                    if topic.endswith(("cmd/pause", "cmd/cancel")):
+                        started.set()
+                        release.wait(5)
+                    else:
+                        answered.set()
+                    return []
+
+            with self.subTest(emergency=emergency), mock.patch.dict("os.environ", environment):
+                dispatcher = MessageDispatcher(Bridge())
+                try:
+                    for verb in ("cmd/pause", "cmd/cancel"):
+                        dispatcher.on_message(mock.MagicMock(), None, mock.MagicMock(topic=f"{TOPIC_PREFIX}{verb}", payload=b"", retain=False))
+                    self.assertTrue(started.wait(2))
+                    dispatcher.on_message(mock.MagicMock(), None, mock.MagicMock(topic=f"{TOPIC_PREFIX}{emergency}", payload=b"", retain=False))
+                    self.assertTrue(answered.wait(2), "the emergency stop waited behind the slow pause")
+                finally:
+                    release.set()
+                    dispatcher.close()
+
+    def test_a_retained_emergency_stop_is_not_acted_on(self):
+        bridge = mock.MagicMock()
+        dispatcher = MessageDispatcher(bridge)
+        dispatcher.on_message(mock.MagicMock(), None, mock.MagicMock(topic=f"{TOPIC_PREFIX}cmd/emergency_stop", payload=b"", retain=True))
+        dispatcher.close()
+        bridge.handle_message.assert_not_called()
+
     def test_ordinary_commands_keep_their_order(self):
         seen = []
 
