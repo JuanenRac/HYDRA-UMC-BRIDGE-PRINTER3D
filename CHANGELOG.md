@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- READMEs: the number of automated tests is the one of the last run on GitHub (360).
+
 ### Fixed
 
 - **The emergency stop no longer waits behind a slow pause or cancel:** `cmd/emergency_stop` (and `cmd/stop` when it is set to mean it) is handled apart from every other command.
