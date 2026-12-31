@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.0] - Stop from the server acts and more limit tests
+
 - The documents say that the maintainer has moved a real 3D printer through this bridge (details of that run not recorded); the hardware evidence is now `bench`.
 
 ### Added
