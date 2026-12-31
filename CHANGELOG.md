@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The emergency stop no longer waits behind a slow pause or cancel:** `cmd/emergency_stop` (and `cmd/stop` when it is set to mean it) is handled apart from every other command.
+
 ## [0.3.0] - Stop from the server acts and more limit tests
 
 - The documents say that the maintainer has moved a real 3D printer through this bridge (details of that run not recorded); the hardware evidence is now `bench`.

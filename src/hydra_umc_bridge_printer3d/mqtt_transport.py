@@ -49,6 +49,7 @@ import json
 import logging
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from typing import Any, Callable
 
@@ -408,12 +409,15 @@ class MessageDispatcher(SharedMessageDispatcher):
     """Takes the messages off the network thread: a slow Moonraker must not hold up the MQTT keep-alive, and a stop must not wait behind anything.
 
     Ordinary commands run one at a time, in order, on one lane; the stop commands (`STOP_VERBS`) run on a second lane.
+    The emergency stop shares neither: Moonraker answers a pause only when its macro has ended, and M112 must not wait for that.
     """
 
     def __init__(self, bridge: object, stop_verbs: frozenset[str] = STOP_VERBS, **limits: int) -> None:
         super().__init__(bridge, TOPIC_PREFIX, stop_verbs, **limits)  # type: ignore[arg-type]
         guard = getattr(bridge, "global_stop", None)
         self._global_stop = guard if isinstance(guard, GlobalStopGuard) else None
+        # several workers: a repeated emergency stop does not wait for the answer to the one before it
+        self._emergency_lane = ThreadPoolExecutor(max_workers=4, thread_name_prefix="hydra-bridge-emergency")
 
     def on_message(self, client: object, userdata: object, message: object) -> None:
         # the announcement of the global stop is retained: it is the state, not a replay, so it is read before the retained check of the shared dispatcher
@@ -421,7 +425,17 @@ class MessageDispatcher(SharedMessageDispatcher):
         if guard is not None and guard.enabled and getattr(message, "topic", None) == guard.topic:
             guard.observe(bytes(message.payload))  # type: ignore[attr-defined]
             return
+        topic = getattr(message, "topic", None)
+        hard_stop = os.environ.get(STOP_ACTION_ENVIRONMENT, "").strip() == "emergency_stop"
+        if topic == f"{TOPIC_PREFIX}cmd/emergency_stop" or (hard_stop and topic == f"{TOPIC_PREFIX}cmd/stop"):
+            if not getattr(message, "retain", False):  # a replay by the broker, never a request
+                self._emergency_lane.submit(self._handle, client, topic, bytes(message.payload))  # type: ignore[attr-defined]
+            return
         super().on_message(client, userdata, message)
+
+    def close(self, wait: bool = True) -> None:
+        super().close(wait)
+        self._emergency_lane.shutdown(wait)
 
 
 def run_forever(
