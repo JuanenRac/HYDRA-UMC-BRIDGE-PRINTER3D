@@ -18,6 +18,10 @@ All notable changes to this project are documented here.
 - The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
 - The name and e-mail of the author are now in the file headers.
 
+### Fixed
+
+- **The `stop` that the server sends now stops the print:** it cancels it (`HYDRA_UMC_PRINTER3D_STOP_ACTION=emergency_stop` makes it the emergency stop), on the lane of the stops, and answers on `cmd/stop/result`. Before, the bridge ignored it without an answer. Tested with fakes, never with a printer.
+
 ## [0.2.9] - Pinned to SDK 0.8.0.1 and shared tooling refresh
 
 - **The SDK is pinned to its release 0.8.0.1:** every reference to HYDRA-UMC-SDK in this repository (dependency pins, workflow downloads and the lock file where there is one) names the tag v0.8.0.1.

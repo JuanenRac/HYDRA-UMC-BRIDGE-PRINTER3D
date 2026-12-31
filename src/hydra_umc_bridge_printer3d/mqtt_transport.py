@@ -34,6 +34,7 @@ convention, `docs/BRIDGE_TOPICS.md`):
   hydra/bridges/printer3d/cmd/resume        -> (empty) requires a genuinely HOLDING printer
   hydra/bridges/printer3d/cmd/cancel        -> (empty) always allowed
   hydra/bridges/printer3d/cmd/emergency_stop -> (empty) always allowed, the hard stop (Klipper M112)
+  hydra/bridges/printer3d/cmd/stop          -> (empty) the common stop: cancels the print (HYDRA_UMC_PRINTER3D_STOP_ACTION=emergency_stop makes it M112)
   hydra/bridges/printer3d/availability      <- "online" / "offline", RETAINED (the broker publishes "offline" if this bridge dies)
   hydra/bridges/printer3d/cmd/<verb>/result <- published, one JSON result per command above
 
@@ -73,7 +74,8 @@ COMMAND_CORRELATION_ENVIRONMENT = "HYDRA_UMC_PRINTER3D_COMMAND_CORRELATION"
 MAX_PAYLOAD_BYTES = 16 * 1024
 
 # Handled on their own lane: a stop must never wait behind a slow start or status request.
-STOP_VERBS = frozenset({"cmd/pause", "cmd/cancel", "cmd/emergency_stop"})
+STOP_VERBS = frozenset({"cmd/pause", "cmd/cancel", "cmd/emergency_stop", "cmd/stop"})
+STOP_ACTION_ENVIRONMENT = "HYDRA_UMC_PRINTER3D_STOP_ACTION"
 
 # Refused while the server announces a global stop (when the bridge follows it): a resume and a start move the printer, a job asks for work (an abort is let through).
 MOVING_VERBS: frozenset[str] = frozenset({"cmd/resume", "cmd/start"})
@@ -282,6 +284,11 @@ class PrinterMqttBridge:
             return [MqttPublish(f"{TOPIC_PREFIX}metrics", json.dumps(self.stats.snapshot(), sort_keys=True))]
         if suffix == "cmd/status":
             return [MqttPublish(f"{TOPIC_PREFIX}state", _status_payload(self.refresh_status(), int(self._clock() * 1000)), retain=True)]
+        if suffix == "cmd/stop":
+            # the name every bridge answers to (the server sends it)
+            hard = os.environ.get(STOP_ACTION_ENVIRONMENT, "").strip() == "emergency_stop"
+            result = self._control.emergency_stop(self._base_url) if hard else self._control.cancel_job(self._base_url)
+            return [_result_payload(f"{TOPIC_PREFIX}cmd/stop/result", result)]
         if suffix == "cmd/pause":
             return [_result_payload(f"{TOPIC_PREFIX}cmd/pause/result", self._control.pause_job(self._base_url))]
         if suffix == "cmd/cancel":
