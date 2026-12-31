@@ -277,7 +277,7 @@ class DispatcherTests(unittest.TestCase):
             answered = threading.Event()
 
             class Bridge:
-                def handle_message(self, topic, payload, *, retained=False):
+                def handle_message(self, topic, payload, *, retained=False, started=started, release=release, answered=answered):
                     if topic.endswith(("cmd/pause", "cmd/cancel")):
                         started.set()
                         release.wait(5)
