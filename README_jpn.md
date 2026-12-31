@@ -262,7 +262,7 @@ HYDRA-UMC-BRIDGE-PRINTER3D/
 │   ├── file_facts.py              G-code ファイルをダウンロードして sha256 とプロファイルのコメントを得る
 │   ├── mqtt_transport.py          MQTT のコマンド・状態トランスポート
 │   └── config_access.py           設定ファイルの場所とアクセス確認
-├── tests/                         319 件（ローカルの Moonraker 代替相手）
+├── tests/                         360 件（ローカルの Moonraker 代替相手）
 ├── docs/                          ブリッジガイド、プロファイルの境界、スライサーのファイル
 ├── tools/                         ビルド・テスト実行、バージョン引き上げ、CI 検証、README と図の生成・検査
 ├── images/                        バナーと README の図
