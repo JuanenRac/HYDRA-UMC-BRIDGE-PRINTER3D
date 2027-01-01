@@ -63,6 +63,10 @@ While the last announcement says `SAFE_STOP`, says anything but `READY`, or cann
 
 Three read-only extras are off until the file switches them on. `[websocket]` follows Moonraker over its websocket (the optional `websocket-client` package): `state` is published when it changes, `telemetry` carries the progress and the temperatures, and a Klipper shutdown is published at once as `FAULT`; until the first snapshot and whenever the socket is lost the state is `OFFLINE`, and the polling takes over by itself. `[print_complete]` (needs the websocket) publishes one `event/print_complete` when a print has finished and the bed is at or below `bed_cold_celsius`; it only announces, whoever moves an arm keeps its own gates and confirmation. `[execution]` publishes the MTConnect `Execution` value (`READY`, `ACTIVE`, `INTERRUPTED`, `STOPPED`, `UNAVAILABLE`) on `execution` after every state. Nothing in this section has run against a real printer: the tests use fakes of the socket.
 
+## Signed commands
+
+Off by default. With `HYDRA_UMC_PRINTER3D_SIGNED_COMMANDS=yes` every `cmd/job`, an ABORT too, must carry a signature and an expiry, as `docs/BRIDGE_CONTRACT.md` of HYDRA-UMC-SDK describes; the key is in `HYDRA_UMC_PRINTER3D_COMMAND_KEY_FILE` (at least 32 characters, mode 600), and `HYDRA_UMC_PRINTER3D_COMMAND_MAX_SKEW_MS` and `HYDRA_UMC_PRINTER3D_COMMAND_MAX_EXPIRES_MS` set the limits. Without a usable key the bridge does not start. Whoever sends jobs has to sign them before this is switched on.
+
 ## Hardware acceptance gate
 
 Use real exported jobs, identify a concrete printer/controller/profile, validate material/nozzle/volume constraints, read authenticated Moonraker state (the API key goes in `MOONRAKER_API_KEY` and is sent as `X-Api-Key`; a 401 or 403 is reported as refused credentials; this has only been tried against a local fixture), verify independent thermal/machine safety, then run a supervised HIL plan. Native firmware retains all print authority.

@@ -56,6 +56,7 @@ from typing import Any, Callable
 from hydra_umc_sdk.bridge_contract import BridgeError, CellState, JobPhase, MachineState, decision_to_dict, job_from_dict
 from hydra_umc_sdk.command_correlation import answer_with_request_id, parse_start_metadata, read_request_id, start_matches
 from hydra_umc_sdk.job_intake import IdempotencyStore
+from hydra_umc_sdk.signed_commands import CommandVerifier
 from hydra_umc_sdk.bridge_transport import BridgeHardening, hardening_from_environment
 from hydra_umc_sdk.bridge_transport import MessageDispatcher as SharedMessageDispatcher
 from hydra_umc_sdk.bridge_transport import MqttPublish, connect_with_retry, open_bridge_client  # noqa: F401
@@ -167,6 +168,8 @@ class PrinterMqttBridge:
         `follow_redirects` (off by default) off makes a redirect from Moonraker a refusal with its reason instead of a request that was sent on to another address."""
         # docs/BRIDGE_CONTRACT.md: the idempotency key of a job is handled once; a repeat gets the answer that was given, so a repeated start never starts a second print
         self._idempotency = idempotency
+        # off unless HYDRA_UMC_PRINTER3D_SIGNED_COMMANDS=yes; then an unusable key stops the start
+        self._verifier = CommandVerifier.from_environment("PRINTER3D")
         # follows the global stop that the server announces (global_stop.py); off unless HYDRA_UMC_PRINTER3D_GLOBAL_STOP=1 or a guard is given
         if isinstance(global_stop, GlobalStopGuard):
             self.global_stop = global_stop
@@ -340,6 +343,15 @@ class PrinterMqttBridge:
 
     def _handle_job(self, payload: bytes) -> MqttPublish:
         result_topic = f"{TOPIC_PREFIX}cmd/job/result"
+        topic = f"{TOPIC_PREFIX}cmd/job"
+        if self._verifier.enabled:
+            try:
+                signed = json.loads(payload)
+            except (ValueError, RecursionError):
+                signed = None
+            verdict = self._verifier.check(topic, signed)
+            if not verdict.ok:
+                return MqttPublish(result_topic, json.dumps({"allowed": False, "reason": verdict.reason}), qos=RESULT_QOS)
         try:
             job = job_from_dict(json.loads(payload))
         except (json.JSONDecodeError, BridgeError, UnicodeDecodeError) as error:
