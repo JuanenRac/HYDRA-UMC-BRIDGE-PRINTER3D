@@ -117,14 +117,14 @@
         {
           "name": "tests/",
           "desc": {
-            "en": "319 tests, against a local Moonraker stand-in",
-            "es": "319 pruebas, contra un sustituto local de Moonraker",
-            "de": "319 Tests, gegen einen lokalen Moonraker-Ersatz",
-            "fr": "319 tests, contre un substitut local de Moonraker",
-            "it": "319 test, contro un sostituto locale di Moonraker",
-            "ja": "319 件（ローカルの Moonraker 代替相手）",
-            "zh": "319 项测试（针对本地 Moonraker 替身）",
-            "pt": "319 testes, contra um substituto local do Moonraker"
+            "en": "360 tests, against a local Moonraker stand-in",
+            "es": "360 pruebas, contra un sustituto local de Moonraker",
+            "de": "360 Tests, gegen einen lokalen Moonraker-Ersatz",
+            "fr": "360 tests, contre un substitut local de Moonraker",
+            "it": "360 test, contro un sostituto locale di Moonraker",
+            "ja": "360 件（ローカルの Moonraker 代替相手）",
+            "zh": "360 项测试（针对本地 Moonraker 替身）",
+            "pt": "360 testes, contra um substituto local do Moonraker"
           }
         },
         {
