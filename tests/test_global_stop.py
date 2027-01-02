@@ -111,9 +111,9 @@ class GuardTests(unittest.TestCase):
 
 
 class BridgeTests(unittest.TestCase):
-    def test_off_by_default_nothing_changes(self) -> None:
+    def test_switched_off_nothing_changes(self) -> None:
         with mock.patch.dict(os.environ):
-            os.environ.pop(ENVIRONMENT, None)
+            os.environ[ENVIRONMENT] = "0"
             bridge = make_bridge(None)
         self.assertFalse(bridge.global_stop.enabled)
         bridge.global_stop.observe(SAFE_STOP)  # even a stop that was heard is ignored while the switch is off

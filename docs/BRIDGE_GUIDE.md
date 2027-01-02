@@ -45,11 +45,11 @@ Use the standard header, declared mutation behavior, numbered console steps and 
 
 ## Following the global stop
 
-The server can announce a global stop on `<mqtt prefix>/safety/estop` (a retained `SafetyState` message: `SAFE_STOP`, later `READY`; the contract is `docs/GLOBAL_STOP.md` of HYDRA-UMC-SERVER). This bridge can follow it. It is off by default and then behaves exactly as before: it does not even subscribe to the topic.
+The server can announce a global stop on `<mqtt prefix>/safety/estop` (a retained `SafetyState` message: `SAFE_STOP`, later `READY`; the contract is `docs/GLOBAL_STOP.md` of HYDRA-UMC-SERVER). This bridge follows it as it comes; `HYDRA_UMC_PRINTER3D_GLOBAL_STOP` set to `0`, `false`, `no` or `off` switches that off, and then it does not even subscribe to the topic. The server announces the stop only when its own switch for it is on (off by default): where nothing is announced nothing is refused, unless the strict switch is on. With the access list of the broker on, the user of this bridge must also be allowed to subscribe to `hydra/swarm/safety/estop`. Not tried with a real printer.
 
 | Switch | Default | Meaning |
 |---|---|---|
-| `HYDRA_UMC_PRINTER3D_GLOBAL_STOP` | off | `1` makes the bridge subscribe to the announcement (QoS 1, again after every reconnect) |
+| `HYDRA_UMC_PRINTER3D_GLOBAL_STOP` | on | the bridge subscribes to the announcement (QoS 1, again after every reconnect); `0`, `false`, `no` or `off` switches it off |
 | `HYDRA_UMC_PRINTER3D_GLOBAL_STOP_TOPIC` | `hydra/swarm/safety/estop` | the topic, when the MQTT prefix of the server is not the default one |
 | `HYDRA_UMC_PRINTER3D_GLOBAL_STOP_STRICT` | off | `1` also refuses before the first announcement has been heard |
 | `HYDRA_UMC_PRINTER3D_GLOBAL_STOP_KEY_FILE` | not set | the file of the key the server signs the announcement with (at least 32 characters, mode 600): every `SAFE_STOP` is obeyed as before, and only a signed `READY` newer than the last signed announcement ends a stop; the bridge does not start if the file cannot be used |
