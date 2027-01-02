@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The empty-bed confirmation is now required from the factory:** every `cmd/start` needs `"bed_clear": true`. Whoever sends starts has to add the field, or set `[gate] require_bed_clear = false` to start as before. This is a confirmation by the sender, not a sensor on the bed.
 - **A printer that goes silent is no longer shown as printing:** with the websocket on, no message for `silence_timeout_seconds` (30 by default, 0 turns it off) counts as a lost connection. Tested with a fake socket, never with a printer.
 - **A confirmation that the bed is empty, if you want it:** with `[gate] require_bed_clear = true` a `cmd/start` needs `"bed_clear": true`. Off by default.
 - **A command that was not answered in time says so:** the answer states that it may have been carried out, instead of only `Moonraker unreachable`.

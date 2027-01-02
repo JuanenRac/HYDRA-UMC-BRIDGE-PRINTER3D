@@ -84,11 +84,18 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaises(service.ConfigError):
                 service.parse_config(data)
 
-    def test_the_bed_clear_switch_is_off_in_the_example(self):
-        self.assertFalse(service.parse_config(example()).require_bed_clear)
+    def test_the_bed_clear_switch_is_on_from_the_factory_and_can_be_switched_off(self):
+        self.assertTrue(service.parse_config(example()).require_bed_clear)
         data = example()
-        data["gate"] = {"require_bed_clear": True}
+        data.pop("gate", None)
         self.assertTrue(service.parse_config(data).require_bed_clear)
+        data["gate"] = {"require_bed_clear": False}
+        self.assertFalse(service.parse_config(data).require_bed_clear)
+
+    def test_a_bridge_built_with_nothing_asks_for_the_empty_bed(self):
+        target = mqtt_transport.PrinterMqttBridge("http://printer.invalid", lambda: CellState.READY)
+        answer = send(target, "cmd/start", {"job": job(), "filename": "part.gcode"})
+        self.assertIn("bed_clear", answer["reason"])
 
 
 class TimeoutTests(unittest.TestCase):

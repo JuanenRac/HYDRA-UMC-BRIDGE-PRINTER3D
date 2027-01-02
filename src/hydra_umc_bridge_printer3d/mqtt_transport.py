@@ -160,7 +160,7 @@ class PrinterMqttBridge:
         command_correlation: bool | None = None,
         file_facts: FileFacts | None = None,
         follow_redirects: bool = False,
-        require_bed_clear: bool = False,
+        require_bed_clear: bool = True,
     ) -> None:
         """`in_doubt_consult` makes a repeated job or start key whose first attempt left no answer be answered with what the printer reports now instead of a plain refusal
         (default: `HYDRA_UMC_PRINTER3D_IN_DOUBT_CONSULT=1`, else off); nothing is ever run again for it.
@@ -180,7 +180,7 @@ class PrinterMqttBridge:
             self.global_stop = GlobalStopGuard.from_environment(GLOBAL_STOP_ENVIRONMENT_NAME)
         # execution.py: after every `state` message, the MTConnect execution value that goes with it (off unless asked for)
         self._publish_execution = publish_execution
-        # [gate] require_bed_clear: a start must say that the bed is empty (off unless asked for)
+        # [gate] require_bed_clear: a start must say that the bed is empty (on unless switched off)
         self._require_bed_clear = require_bed_clear
         self._in_doubt_consult = in_doubt_consult if in_doubt_consult is not None else os.environ.get(IN_DOUBT_CONSULT_ENVIRONMENT, "").strip() == "1"
         self._correlation = command_correlation if command_correlation is not None else os.environ.get(COMMAND_CORRELATION_ENVIRONMENT, "").strip() == "1"
