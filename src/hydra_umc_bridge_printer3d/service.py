@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 import os
 import sys
 import time
@@ -87,6 +88,7 @@ class ServiceConfig:
     print_complete: PrintCompleteSettings = field(default_factory=PrintCompleteSettings)  # the [print_complete] table; off by default
     publish_execution: bool = False  # the [execution] table: the MTConnect execution value after every state
     file_facts_max_bytes: int = DEFAULT_FILE_FACTS_MAX_BYTES  # the [file_facts] table: largest G-code file read to tell its sha256 (0 is off)
+    require_bed_clear: bool = False  # [gate]: a start needs "bed_clear": true
 
 
 def _table(parent: dict, key: str) -> dict:
@@ -117,7 +119,7 @@ def _kind(table: dict, key: str, kind: type, where: str, default: object = None)
 def parse_config(data: dict) -> ServiceConfig:
     """Turn the parsed TOML into the configuration, refusing what is unknown or wrong."""
 
-    _only(data, {"mqtt", "moonraker", "cell_state", "idempotency", "global_stop", "hardening", "heartbeat", "websocket", "print_complete", "execution", "file_facts"}, "the file")
+    _only(data, {"mqtt", "moonraker", "cell_state", "idempotency", "global_stop", "hardening", "heartbeat", "websocket", "print_complete", "execution", "file_facts", "gate"}, "the file")
     mqtt_table = _table(data, "mqtt")
     _only(mqtt_table, {"host", "port", "client_id", "max_connect_attempts", "connect_retry_delay_seconds"}, "mqtt")
     d = MqttSettings()
@@ -151,8 +153,8 @@ def parse_config(data: dict) -> ServiceConfig:
     cell = CellStateConfig(source, value, _kind(cell_table, "path", str, "cell_state"), _kind(cell_table, "max_age_seconds", float, "cell_state", 30.0))
     if source == "file" and not cell.path:
         raise ConfigError("cell_state.path is required when the source is file")
-    if cell.max_age_seconds <= 0:
-        raise ConfigError("cell_state.max_age_seconds must be positive")
+    if not 0 < cell.max_age_seconds < math.inf:  # "nan" and "inf" would make an old reading valid for ever
+        raise ConfigError("cell_state.max_age_seconds must be positive and finite")
 
     idem = _table(data, "idempotency")
     _only(idem, {"path"}, "idempotency")
@@ -192,13 +194,14 @@ def parse_config(data: dict) -> ServiceConfig:
     if heartbeat is not None and heartbeat != 0.0 and not MIN_INTERVAL_S <= heartbeat <= MAX_INTERVAL_S:
         raise ConfigError(f"heartbeat.interval_seconds must be 0 (off) or {MIN_INTERVAL_S:g} to {MAX_INTERVAL_S:g}")
     ws_table = _table(data, "websocket")
-    _only(ws_table, {"enabled", "url", "reconnect_seconds", "telemetry_interval_seconds"}, "websocket")
+    _only(ws_table, {"enabled", "url", "reconnect_seconds", "telemetry_interval_seconds", "silence_timeout_seconds"}, "websocket")
     ws_defaults = WebSocketSettings()
     websocket = WebSocketSettings(
         _kind(ws_table, "enabled", bool, "websocket", False),
         _kind(ws_table, "url", str, "websocket"),
         _kind(ws_table, "reconnect_seconds", float, "websocket", ws_defaults.reconnect_seconds),
         _kind(ws_table, "telemetry_interval_seconds", float, "websocket", ws_defaults.telemetry_interval_seconds),
+        _kind(ws_table, "silence_timeout_seconds", float, "websocket", ws_defaults.silence_timeout_seconds),
     )
     try:
         websocket.validate()
@@ -224,7 +227,10 @@ def parse_config(data: dict) -> ServiceConfig:
         raise ConfigError(f"print_complete: {error}") from error
     if print_complete.enabled and not websocket.enabled:
         raise ConfigError("print_complete needs [websocket] enabled: the event is made from the stream of the bed temperature")
-    return ServiceConfig(mqtt, moonraker, cell, _kind(idem, "path", str, "idempotency"), global_stop, hardening, heartbeat, websocket, print_complete, execution, facts_max)
+    gate_table = _table(data, "gate")
+    _only(gate_table, {"require_bed_clear"}, "gate")
+    bed_clear = _kind(gate_table, "require_bed_clear", bool, "gate", False)
+    return ServiceConfig(mqtt, moonraker, cell, _kind(idem, "path", str, "idempotency"), global_stop, hardening, heartbeat, websocket, print_complete, execution, facts_max, bed_clear)
 
 
 def load_config(path: str | os.PathLike[str]) -> ServiceConfig:
@@ -289,6 +295,7 @@ def build_bridge(config: ServiceConfig, *, clock: Callable[[], float] = time.tim
         clock=clock,
         global_stop=config.global_stop,
         publish_execution=config.publish_execution,
+        require_bed_clear=config.require_bed_clear,
         follow_redirects=config.moonraker.follow_redirects,
         file_facts=MoonrakerFileFacts(config.moonraker.url or "", api_key_from_env(), max_bytes=config.file_facts_max_bytes, follow_redirects=config.moonraker.follow_redirects),
     )

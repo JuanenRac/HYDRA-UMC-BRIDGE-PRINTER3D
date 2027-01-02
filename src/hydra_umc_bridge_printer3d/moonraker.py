@@ -487,6 +487,8 @@ class MoonrakerJobControl:
                 return JobCommandResult(True, False, f"Moonraker refused the credentials (HTTP {error.code}): set {API_KEY_ENV}", error.code)
             return JobCommandResult(True, False, f"Moonraker rejected the command: HTTP {error.code}", error.code)
         except (URLError, TimeoutError, OSError, ValueError) as error:
+            if isinstance(error, TimeoutError) or isinstance(getattr(error, "reason", None), TimeoutError):
+                return JobCommandResult(True, False, f"Moonraker unreachable in time: the command may have been carried out, read the state before sending it again ({error})")
             return JobCommandResult(True, False, f"Moonraker unreachable: {error}")
 
         # an HTTP 200 alone is not Moonraker's own confirmation - a
