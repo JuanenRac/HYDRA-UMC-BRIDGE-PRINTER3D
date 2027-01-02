@@ -88,7 +88,7 @@ class ServiceConfig:
     print_complete: PrintCompleteSettings = field(default_factory=PrintCompleteSettings)  # the [print_complete] table; off by default
     publish_execution: bool = False  # the [execution] table: the MTConnect execution value after every state
     file_facts_max_bytes: int = DEFAULT_FILE_FACTS_MAX_BYTES  # the [file_facts] table: largest G-code file read to tell its sha256 (0 is off)
-    require_bed_clear: bool = False  # [gate]: a start needs "bed_clear": true
+    require_bed_clear: bool = True  # [gate]: a start needs "bed_clear": true
 
 
 def _table(parent: dict, key: str) -> dict:
@@ -229,7 +229,7 @@ def parse_config(data: dict) -> ServiceConfig:
         raise ConfigError("print_complete needs [websocket] enabled: the event is made from the stream of the bed temperature")
     gate_table = _table(data, "gate")
     _only(gate_table, {"require_bed_clear"}, "gate")
-    bed_clear = _kind(gate_table, "require_bed_clear", bool, "gate", False)
+    bed_clear = _kind(gate_table, "require_bed_clear", bool, "gate", True)
     return ServiceConfig(mqtt, moonraker, cell, _kind(idem, "path", str, "idempotency"), global_stop, hardening, heartbeat, websocket, print_complete, execution, facts_max, bed_clear)
 
 

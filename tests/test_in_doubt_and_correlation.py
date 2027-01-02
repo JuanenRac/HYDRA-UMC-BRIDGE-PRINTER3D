@@ -29,7 +29,7 @@ def job_dict(key="key-1", phase=JobPhase.PROCESS):
 
 
 def start_message(key="key-1", **extra):
-    return json.dumps({"job": job_dict(key), "filename": "part.gcode", **extra}).encode("utf-8")
+    return json.dumps({"job": job_dict(key), "filename": "part.gcode", "bed_clear": True, **extra}).encode("utf-8")
 
 
 def job_message(key="key-1", **extra):

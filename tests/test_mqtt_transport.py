@@ -118,14 +118,14 @@ class PrinterMqttBridgeTests(unittest.TestCase):
         # PROCESS is the only real phase cmd/start's own start_job() ever
         # accepts (see this project's own fix) - a real caller always asks to
         # start a job with a PROCESS-phase BridgeJob.
-        request = {"job": job_to_dict(job(phase=JobPhase.PROCESS)), "filename": "part.gcode"}
+        request = {"job": job_to_dict(job(phase=JobPhase.PROCESS)), "filename": "part.gcode", "bed_clear": True}
         publishes = self.bridge().handle_message(f"{TOPIC_PREFIX}cmd/start", json.dumps(request).encode("utf-8"))
         result = json.loads(publishes[0].payload)
         self.assertTrue(result["executed"])
         self.assertTrue(any(p.startswith("/printer/print/start") for p in MoonrakerFixtureHandler.requested_paths))
 
     def test_start_is_gated_when_the_cell_is_not_ready(self):
-        request = {"job": job_to_dict(job(phase=JobPhase.PROCESS)), "filename": "part.gcode"}
+        request = {"job": job_to_dict(job(phase=JobPhase.PROCESS)), "filename": "part.gcode", "bed_clear": True}
         publishes = self.bridge(cell_state=CellState.FAULT).handle_message(
             f"{TOPIC_PREFIX}cmd/start", json.dumps(request).encode("utf-8")
         )
@@ -136,7 +136,7 @@ class PrinterMqttBridgeTests(unittest.TestCase):
         # a cmd/start request carrying anything other than a
         # PROCESS-phase job - ABORT in particular - must never reach
         # Moonraker's own /printer/print/start.
-        request = {"job": job_to_dict(job(phase=JobPhase.ABORT)), "filename": "part.gcode"}
+        request = {"job": job_to_dict(job(phase=JobPhase.ABORT)), "filename": "part.gcode", "bed_clear": True}
         publishes = self.bridge().handle_message(f"{TOPIC_PREFIX}cmd/start", json.dumps(request).encode("utf-8"))
         result = json.loads(publishes[0].payload)
         self.assertFalse(result["allowed"])
@@ -195,7 +195,7 @@ class PrinterMqttBridgeTests(unittest.TestCase):
         bridge.handle_message(f"{TOPIC_PREFIX}cmd/status", b"")
 
         MoonrakerFixtureHandler.print_stats_state = "printing"  # -> RUNNING, not free
-        request = {"job": job_to_dict(job(phase=JobPhase.PROCESS)), "filename": "part.gcode"}
+        request = {"job": job_to_dict(job(phase=JobPhase.PROCESS)), "filename": "part.gcode", "bed_clear": True}
         start_result = json.loads(
             bridge.handle_message(f"{TOPIC_PREFIX}cmd/start", json.dumps(request).encode("utf-8"))[0].payload
         )
@@ -321,7 +321,7 @@ class RetainedMessageTests(unittest.TestCase):
         MoonrakerFixtureHandler.print_stats_state = "paused"  # -> HOLDING, so resume WOULD otherwise succeed
 
     def test_a_retained_start_never_reaches_moonraker(self):
-        request = {"job": job_to_dict(job(phase=JobPhase.PROCESS)), "filename": "part.gcode"}
+        request = {"job": job_to_dict(job(phase=JobPhase.PROCESS)), "filename": "part.gcode", "bed_clear": True}
         publishes = self.bridge().handle_message(
             f"{TOPIC_PREFIX}cmd/start", json.dumps(request).encode("utf-8"), retained=True
         )

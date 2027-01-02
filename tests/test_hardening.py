@@ -73,7 +73,7 @@ def job(key="k1", phase=JobPhase.PROCESS):
 
 
 def start_payload(key="k1", filename="part.gcode"):
-    return json.dumps({"job": job_to_dict(job(key)), "filename": filename}).encode("utf-8")
+    return json.dumps({"job": job_to_dict(job(key)), "filename": filename, "bed_clear": True}).encode("utf-8")
 
 
 class MoonrakerCase(unittest.TestCase):

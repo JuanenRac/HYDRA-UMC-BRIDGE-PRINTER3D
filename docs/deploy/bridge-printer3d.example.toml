@@ -70,9 +70,9 @@ silence_timeout_seconds = 30.0
 
 # Announce that a print is finished and the bed is cold, so that whoever moves an arm can take the part away (the event
 # hydra/bridges/printer3d/event/print_complete; it only announces, the arm keeps its own gates and confirmation). Needs [websocket].
-# require_bed_clear = true: every cmd/start must carry "bed_clear": true, a confirmation that the last part has left the bed. Off by default.
+# require_bed_clear = true: every cmd/start must carry "bed_clear": true, a confirmation that the last part has left the bed. On by default; false switches it off.
 [gate]
-require_bed_clear = false
+require_bed_clear = true
 
 [print_complete]
 enabled = false

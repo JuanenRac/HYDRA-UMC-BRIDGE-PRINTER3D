@@ -20,7 +20,7 @@ from test_mqtt_transport import MoonrakerFixtureHandler
 
 def start_message(key="key-1"):
     job = BridgeJob("job-1", key, "orchestrator", JobPhase.PROCESS, MachineState.IDLE, {})
-    return json.dumps({"job": job_to_dict(job), "filename": "part.gcode"}).encode("utf-8")
+    return json.dumps({"job": job_to_dict(job), "filename": "part.gcode", "bed_clear": True}).encode("utf-8")
 
 
 def job_message(key="key-1"):
