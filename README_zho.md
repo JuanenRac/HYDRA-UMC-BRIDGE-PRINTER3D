@@ -120,7 +120,7 @@ flowchart LR
 * 🔜 **原始 G-code 流式传输:** 刻意仍然推迟——发送任意底层命令(而非一个已命名、已切片的作业)需要经过测试的配置文件、身份验证以及本桥目前还不具备的物理安全评审。*(计划中)*
 * ✅ **重复的幂等键：** `PrinterMqttBridge` 接受 `IdempotencyStore`：重复的作业键会得到第一次给出的答复，而不是被重新评估，因此重复的 `cmd/start` 绝不会启动第二次打印。启动还需要确认打印床已清空（`"bed_clear": true`），出厂即为必填；`require_bed_clear = false` 可将其关闭。*（已实现，已在 `tests/test_idempotency.py` 中测试）*
 * ✅ **加固的 MQTT 循环:** 过大(超过 16 KiB)或无法读取的负载、深度嵌套的 JSON 以及任何意外故障,都会在结果主题上得到拒绝回复,绝不会终止循环;暂停、取消和新增的 `cmd/emergency_stop`(Klipper 的 M112)在独立通道上处理,因此缓慢的 Moonraker 绝不会拖延停止;幂等键按动词区分(`job:`/`start:`);`cmd/job` 的回复带有 `"mode": "gate-only"`,通过它发出的 ABORT 会说明没有停止任何东西;状态带有 `observed_at`,桥接在带遗嘱(Last Will)的 `availability` 主题上宣告自己;支持 Moonraker API 密钥(`MOONRAKER_API_KEY`,以 `X-Api-Key` 发送),并且仅对 Moonraker 认识的文件才发送启动。*(已实现,在 `tests/test_hardening.py` 中测试)*
-* ✅ **跟随全局停止（默认关闭）:** 设置 `HYDRA_UMC_PRINTER3D_GLOBAL_STOP=1` 后，桥接读取服务器在 `hydra/swarm/safety/estop` 上的保留通知；通知为 `SAFE_STOP` 或无法读取时，它会带原因拒绝：恢复、启动和任务（中止放行）。停止命令和只读请求照常工作，只有 `READY` 才能解除拒绝。*（已实现，已对真实代理测试；从未与真实服务器一起运行）*
+* ✅ **跟随全局停止（出厂默认开启）:** 除非 `HYDRA_UMC_PRINTER3D_GLOBAL_STOP` 设为 `0`、`false`、`no` 或 `off`，桥接读取服务器在 `hydra/swarm/safety/estop` 上的保留通知；通知为 `SAFE_STOP` 或无法读取时，它会带原因拒绝：恢复、启动和任务（中止放行）。停止命令和只读请求照常工作，只有 `READY` 才能解除拒绝。*（已实现，已对真实代理测试；从未与真实服务器一起运行）*服务器只有在自身的开关打开时才发布停止（默认关闭），因此没有任何发布时不会拒绝任何内容（严格模式除外）。启用代理的访问列表时，还必须允许本桥接的用户订阅 `hydra/swarm/safety/estop`。尚未在真实机器上试过。
 
 ### 切片软件产物兼容性
 
@@ -162,7 +162,7 @@ flowchart LR
 | `MOONRAKER_API_KEY` | 未设置（无密钥） | Moonraker API 密钥，以 `X-Api-Key` 发送 |
 | `HYDRA_UMC_PRINTER3D_IN_DOUBT_CONSULT` | 关闭 | `1` 时，对首次尝试未留下应答的重复任务键或启动键，不再直接拒绝，而是用 Moonraker 当前上报的状态作答；不会再次执行任何操作 |
 | `HYDRA_UMC_PRINTER3D_COMMAND_CORRELATION` | 关闭 | `1` 时，应答中会重复命令的 `request_id`，并允许 `cmd/start` 指明其文件的 `sha256` 和 `profile_id`，并与提供给 bridge 的文件信息核对；关闭时这两个字段会被忽略 |
-| `HYDRA_UMC_PRINTER3D_GLOBAL_STOP` | 关闭 | `1` 跟随服务器的全局停止：只要保留主题 `hydra/swarm/safety/estop` 上最新的通知是 `SAFE_STOP`（或无法读取），桥接就会带原因拒绝：恢复、启动和任务（中止放行）；只有 `READY` 才能解除。`HYDRA_UMC_PRINTER3D_GLOBAL_STOP_TOPIC` 可更改主题，`HYDRA_UMC_PRINTER3D_GLOBAL_STOP_STRICT=1` 会在收到第一条通知之前也拒绝 |
+| `HYDRA_UMC_PRINTER3D_GLOBAL_STOP` | 开启 | `0`、`false`、`no` 或 `off` 可关闭。开启时跟随服务器的全局停止：只要保留主题 `hydra/swarm/safety/estop` 上最新的通知是 `SAFE_STOP`（或无法读取），桥接就会带原因拒绝：恢复、启动和任务（中止放行）；只有 `READY` 才能解除。`HYDRA_UMC_PRINTER3D_GLOBAL_STOP_TOPIC` 可更改主题，`HYDRA_UMC_PRINTER3D_GLOBAL_STOP_STRICT=1` 会在收到第一条通知之前也拒绝 |
 | `HYDRA_MQTT_USERNAME` | 无 | MQTT 用户名；代理将其绑定到客户端 ID 前缀 |
 | `HYDRA_MQTT_PASSWORD` | 无 | 密码；只能与用户名一起使用 |
 | `HYDRA_MQTT_PASSWORD_FILE` | 无 | 从文件读取的密码（Docker 或 systemd 机密）；设置了 `HYDRA_MQTT_PASSWORD` 时忽略 |

@@ -45,16 +45,16 @@ class ParseTests(unittest.TestCase):
         config = parse_config(MINIMAL)
         self.assertEqual(config.cell_state.source, "fixed")
         self.assertEqual(config.cell_state.value, CellState.INHIBITED)
-        self.assertFalse(config.global_stop.enabled)
+        self.assertTrue(config.global_stop.enabled)
         self.assertIsNone(config.hardening)
         self.assertIsNone(config.heartbeat_seconds)
         self.assertEqual(config.mqtt.host, "127.0.0.1")
 
-    def test_the_example_file_is_valid_and_switches_nothing_optional_on(self):
+    def test_the_example_file_is_valid_and_keeps_the_factory_settings(self):
         config = load_config(EXAMPLE)
         self.assertEqual(config.moonraker.url, "http://127.0.0.1:7125")
         self.assertEqual(config.cell_state.source, "file")
-        self.assertFalse(config.global_stop.enabled)
+        self.assertTrue(config.global_stop.enabled)
         self.assertFalse(config.hardening.enabled)
         self.assertEqual(config.heartbeat_seconds, 0.0)
 

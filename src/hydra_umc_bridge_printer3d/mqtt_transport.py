@@ -45,6 +45,7 @@ unexpected failure while handling a message are answered with a refusal on the r
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import os
@@ -61,7 +62,7 @@ from hydra_umc_sdk.bridge_transport import BridgeHardening, hardening_from_envir
 from hydra_umc_sdk.bridge_transport import MessageDispatcher as SharedMessageDispatcher
 from hydra_umc_sdk.bridge_transport import MqttPublish, connect_with_retry, open_bridge_client  # noqa: F401
 
-from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings, follow_on_connect
+from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings, follow_on_connect, settings_from_environment
 from .execution import with_execution
 from .command_log import CommandStats, key_of, outcome_of
 from .heartbeat import StateHeartbeat, interval_from_environment
@@ -82,6 +83,15 @@ STOP_ACTION_ENVIRONMENT = "HYDRA_UMC_PRINTER3D_STOP_ACTION"
 # Refused while the server announces a global stop (when the bridge follows it): a resume and a start move the printer, a job asks for work (an abort is let through).
 MOVING_VERBS: frozenset[str] = frozenset({"cmd/resume", "cmd/start"})
 GLOBAL_STOP_ENVIRONMENT_NAME = "PRINTER3D"
+
+# Obeying the global stop is the factory setting: a host switches it off with one of these words in HYDRA_UMC_PRINTER3D_GLOBAL_STOP.
+GLOBAL_STOP_OFF_WORDS = frozenset({"0", "false", "no", "off"})
+
+
+def global_stop_settings_from_environment() -> GlobalStopSettings:
+    """The `HYDRA_UMC_PRINTER3D_GLOBAL_STOP*` switches of the host, with the stop obeyed unless the first one says 0, false, no or off."""
+    value = os.environ.get(f"HYDRA_UMC_{GLOBAL_STOP_ENVIRONMENT_NAME}_GLOBAL_STOP", "").strip().lower()
+    return dataclasses.replace(settings_from_environment(GLOBAL_STOP_ENVIRONMENT_NAME), enabled=value not in GLOBAL_STOP_OFF_WORDS)
 
 # With the command correlation on, a request_id that is present but not valid refuses these commands. A stop is never among them: a stop does not wait for a well-formed id.
 REQUEST_ID_CHECKED_VERBS: frozenset[str] = frozenset({"cmd/job", "cmd/start", "cmd/resume"})
@@ -171,13 +181,13 @@ class PrinterMqttBridge:
         self._idempotency = idempotency
         # off unless HYDRA_UMC_PRINTER3D_SIGNED_COMMANDS=yes; then an unusable key stops the start
         self._verifier = CommandVerifier.from_environment("PRINTER3D")
-        # follows the global stop that the server announces (global_stop.py); off unless HYDRA_UMC_PRINTER3D_GLOBAL_STOP=1 or a guard is given
+        # follows the global stop that the server announces (global_stop.py); on unless HYDRA_UMC_PRINTER3D_GLOBAL_STOP says 0, false, no or off, or a guard is given
         if isinstance(global_stop, GlobalStopGuard):
             self.global_stop = global_stop
         elif global_stop is not None:
             self.global_stop = GlobalStopGuard(global_stop)
         else:
-            self.global_stop = GlobalStopGuard.from_environment(GLOBAL_STOP_ENVIRONMENT_NAME)
+            self.global_stop = GlobalStopGuard(global_stop_settings_from_environment())
         # execution.py: after every `state` message, the MTConnect execution value that goes with it (off unless asked for)
         self._publish_execution = publish_execution
         # [gate] require_bed_clear: a start must say that the bed is empty (on unless switched off)

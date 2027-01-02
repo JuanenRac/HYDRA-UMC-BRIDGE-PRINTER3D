@@ -81,7 +81,7 @@ class ServiceConfig:
     moonraker: MoonrakerSettings = field(default_factory=MoonrakerSettings)
     cell_state: CellStateConfig = field(default_factory=CellStateConfig)
     idempotency_path: str | None = None
-    global_stop: GlobalStopSettings = field(default_factory=GlobalStopSettings)
+    global_stop: GlobalStopSettings = field(default_factory=lambda: GlobalStopSettings(enabled=True))
     hardening: BridgeHardening | None = None  # the [hardening] table; None: the environment of the service decides
     heartbeat_seconds: float | None = None  # the [heartbeat] table; None: the environment of the service decides; 0 is off
     websocket: WebSocketSettings = field(default_factory=WebSocketSettings)  # the [websocket] table; off by default
@@ -162,7 +162,7 @@ def parse_config(data: dict) -> ServiceConfig:
     _only(stop_table, {"enabled", "topic", "strict", "ready_key_file", "ready_state_file"}, "global_stop")
     try:
         global_stop = GlobalStopSettings(
-            _kind(stop_table, "enabled", bool, "global_stop", False),
+            _kind(stop_table, "enabled", bool, "global_stop", True),
             _kind(stop_table, "topic", str, "global_stop", DEFAULT_TOPIC),
             _kind(stop_table, "strict", bool, "global_stop", False),
             _kind(stop_table, "ready_key_file", str, "global_stop"),
