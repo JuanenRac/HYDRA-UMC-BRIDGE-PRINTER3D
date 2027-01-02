@@ -188,6 +188,11 @@ class PrinterMqttBridge:
             self.global_stop = GlobalStopGuard(global_stop)
         else:
             self.global_stop = GlobalStopGuard(global_stop_settings_from_environment())
+        if not self.global_stop.enabled:
+            _LOG.warning(
+                "the global stop is switched off in the local configuration ([global_stop] enabled = false in the configuration file, or HYDRA_UMC_PRINTER3D_GLOBAL_STOP): "
+                "this bridge will NOT obey a global stop. The setting is left as it is; switch it on again to obey the stop"
+            )
         # execution.py: after every `state` message, the MTConnect execution value that goes with it (off unless asked for)
         self._publish_execution = publish_execution
         # [gate] require_bed_clear: a start must say that the bed is empty (on unless switched off)
