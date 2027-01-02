@@ -47,6 +47,8 @@ Use the standard header, declared mutation behavior, numbered console steps and 
 
 The server can announce a global stop on `<mqtt prefix>/safety/estop` (a retained `SafetyState` message: `SAFE_STOP`, later `READY`; the contract is `docs/GLOBAL_STOP.md` of HYDRA-UMC-SERVER). This bridge follows it as it comes; `HYDRA_UMC_PRINTER3D_GLOBAL_STOP` set to `0`, `false`, `no` or `off` switches that off, and then it does not even subscribe to the topic. The server announces the stop as it comes (`HYDRA_UMC_SAFETY_PUBLISH_STOP=0` turns that off), but only while its MQTT bridge is on (off by default): where nothing is announced nothing is refused, unless the strict switch is on. With the access list of the broker on, the user of this bridge must also be allowed to subscribe to `hydra/swarm/safety/estop`. Not tried with a real printer.
 
+An installation keeps its own setting. When the local configuration switches the global stop off (`[global_stop] enabled = false` in the configuration file, or `HYDRA_UMC_PRINTER3D_GLOBAL_STOP`), the bridge says so with a warning in its log as it starts and does not obey the stop; nothing in the configuration is changed. Switch it on again to obey it.
+
 | Switch | Default | Meaning |
 |---|---|---|
 | `HYDRA_UMC_PRINTER3D_GLOBAL_STOP` | on | the bridge subscribes to the announcement (QoS 1, again after every reconnect); `0`, `false`, `no` or `off` switches it off |
