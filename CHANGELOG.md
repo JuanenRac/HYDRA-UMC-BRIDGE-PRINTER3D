@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Documentation: the server now announces the global stop as it comes (`HYDRA_UMC_SAFETY_PUBLISH_STOP=0` turns that off), while its MQTT bridge is on (off by default).
 - **Obeying the global stop is now the factory setting:** the bridge follows the announcement of the server without being asked; `HYDRA_UMC_PRINTER3D_GLOBAL_STOP` set to `0`, `false`, `no` or `off` switches it off. In the service file `[global_stop] enabled` is `true` when not given and in the example; a file that says `enabled = false` keeps it off. Where no stop is announced nothing is refused (unless the strict switch is on); a warning in the log says the state of the stop is unknown. With the access list of the broker on, allow the user of the bridge to subscribe to `hydra/swarm/safety/estop`. Not tried with a real printer.
 - **The empty-bed confirmation is now required from the factory:** every `cmd/start` needs `"bed_clear": true`. Whoever sends starts has to add the field, or set `[gate] require_bed_clear = false` to start as before. This is a confirmation by the sender, not a sensor on the bed.
 - **A printer that goes silent is no longer shown as printing:** with the websocket on, no message for `silence_timeout_seconds` (30 by default, 0 turns it off) counts as a lost connection. Tested with a fake socket, never with a printer.
