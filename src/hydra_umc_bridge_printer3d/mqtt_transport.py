@@ -65,7 +65,7 @@ from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings, follo
 from .execution import with_execution
 from .command_log import CommandStats, key_of, outcome_of
 from .heartbeat import StateHeartbeat, interval_from_environment
-from .moonraker import MoonrakerJobControl, MoonrakerProbe, PrinterBridge, PrinterStatus, api_key_from_env
+from .moonraker import MoonrakerJobControl, MoonrakerProbe, PrinterBridge, PrinterStatus, api_key_from_env, validate_gcode_filename
 
 TOPIC_PREFIX = "hydra/bridges/printer3d/"
 AVAILABILITY_TOPIC = f"{TOPIC_PREFIX}availability"
@@ -160,6 +160,7 @@ class PrinterMqttBridge:
         command_correlation: bool | None = None,
         file_facts: FileFacts | None = None,
         follow_redirects: bool = False,
+        require_bed_clear: bool = False,
     ) -> None:
         """`in_doubt_consult` makes a repeated job or start key whose first attempt left no answer be answered with what the printer reports now instead of a plain refusal
         (default: `HYDRA_UMC_PRINTER3D_IN_DOUBT_CONSULT=1`, else off); nothing is ever run again for it.
@@ -179,6 +180,8 @@ class PrinterMqttBridge:
             self.global_stop = GlobalStopGuard.from_environment(GLOBAL_STOP_ENVIRONMENT_NAME)
         # execution.py: after every `state` message, the MTConnect execution value that goes with it (off unless asked for)
         self._publish_execution = publish_execution
+        # [gate] require_bed_clear: a start must say that the bed is empty (off unless asked for)
+        self._require_bed_clear = require_bed_clear
         self._in_doubt_consult = in_doubt_consult if in_doubt_consult is not None else os.environ.get(IN_DOUBT_CONSULT_ENVIRONMENT, "").strip() == "1"
         self._correlation = command_correlation if command_correlation is not None else os.environ.get(COMMAND_CORRELATION_ENVIRONMENT, "").strip() == "1"
         self._file_facts = file_facts
@@ -321,6 +324,14 @@ class PrinterMqttBridge:
         except (json.JSONDecodeError, BridgeError, KeyError, ValueError, UnicodeDecodeError) as error:
             result: Any = {"allowed": False, "executed": False, "reason": f"malformed start payload: {error}", "http_status": None}
             return MqttPublish(result_topic, json.dumps(result), qos=RESULT_QOS)
+        if self._require_bed_clear and request.get("bed_clear") is not True:
+            held = {"allowed": False, "executed": False, "reason": "the configuration asks for a confirmation that the bed is empty: send \"bed_clear\": true with the start", "http_status": None}
+            return MqttPublish(result_topic, json.dumps(held), qos=RESULT_QOS)
+        problem = validate_gcode_filename(filename)
+        if problem:
+            # before the name is used against Moonraker at all
+            invalid = {"allowed": False, "executed": False, "reason": problem, "http_status": None}
+            return MqttPublish(result_topic, json.dumps(invalid), qos=RESULT_QOS)
         # one key space per verb: asking the gate with `cmd/job` and then starting with the same job must start it
         key = f"start:{job.idempotency_key}"
         repeat = self._repeat(key, result_topic, {"allowed": False, "executed": False, "reason": "this idempotency_key was already handled", "http_status": None})
@@ -357,6 +368,13 @@ class PrinterMqttBridge:
         except (json.JSONDecodeError, BridgeError, UnicodeDecodeError) as error:
             decision: Any = {"allowed": False, "reason": f"malformed job payload: {error}"}
             return MqttPublish(result_topic, json.dumps(decision), qos=RESULT_QOS)
+        if job.phase is JobPhase.ABORT:
+            # an abort only asks a question here: its answer never depends on a key, a key store or the printer
+            answered: Any = decision_to_dict(self._gate.plan(job, self._cell_state(), PrinterStatus(MachineState.OFFLINE, "not read")))
+            answered["mode"] = "gate-only"
+            answered["forwarded"] = False
+            answered["reason"] = "abort acknowledged by the gate only - nothing was stopped; publish cmd/cancel or cmd/emergency_stop to stop the printer"
+            return MqttPublish(result_topic, json.dumps(answered), qos=RESULT_QOS)
         key = f"job:{job.idempotency_key}"
         repeat = self._repeat(key, result_topic, {"allowed": False, "reason": "this idempotency_key was already handled"})
         if repeat is not None:
@@ -366,10 +384,6 @@ class PrinterMqttBridge:
             decision = self._gate.plan(job, self._cell_state(), status)
             result = decision_to_dict(decision)
             result["mode"] = "gate-only"
-            if job.phase is JobPhase.ABORT:
-                # the shared gate always lets an abort through, but THIS topic only answers a question: it stops nothing
-                result["forwarded"] = False
-                result["reason"] = "abort acknowledged by the gate only - nothing was stopped; publish cmd/cancel or cmd/emergency_stop to stop the printer"
             return self._answer(key, MqttPublish(result_topic, json.dumps(result), qos=RESULT_QOS))
         except Exception as error:  # noqa: BLE001
             _LOG.exception("cmd/job failed")

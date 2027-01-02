@@ -65,9 +65,15 @@ enabled = false
 # url = "ws://127.0.0.1:7125/websocket"   # default: derived from [moonraker] url
 reconnect_seconds = 5.0
 telemetry_interval_seconds = 1.0
+# No message from Moonraker for this long means the connection is lost (it notifies all the time). 0 never gives it up for silence.
+silence_timeout_seconds = 30.0
 
 # Announce that a print is finished and the bed is cold, so that whoever moves an arm can take the part away (the event
 # hydra/bridges/printer3d/event/print_complete; it only announces, the arm keeps its own gates and confirmation). Needs [websocket].
+# require_bed_clear = true: every cmd/start must carry "bed_clear": true, a confirmation that the last part has left the bed. Off by default.
+[gate]
+require_bed_clear = false
+
 [print_complete]
 enabled = false
 bed_cold_celsius = 40.0

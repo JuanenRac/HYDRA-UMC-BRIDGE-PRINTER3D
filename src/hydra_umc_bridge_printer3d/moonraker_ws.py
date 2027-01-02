@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import threading
 import time
 from collections.abc import Callable
@@ -72,10 +73,13 @@ class WebSocketSettings:
     url: str | None = None  # default: derived from the Moonraker URL (http -> ws, https -> wss, plus /websocket)
     reconnect_seconds: float = 5.0
     telemetry_interval_seconds: float = 1.0
+    silence_timeout_seconds: float = 30.0  # no message for this long is a lost connection; 0 is off
 
     def validate(self) -> None:
-        if self.reconnect_seconds <= 0:
-            raise ValueError("reconnect_seconds must be positive")
+        if not 0 < self.reconnect_seconds < math.inf:
+            raise ValueError("reconnect_seconds must be positive and finite")
+        if not 0 <= self.silence_timeout_seconds < math.inf:
+            raise ValueError("silence_timeout_seconds must be zero or positive and finite")
         if self.telemetry_interval_seconds < 0:
             raise ValueError("telemetry_interval_seconds must not be negative")
         if self.url is not None and not self.url.startswith(("ws://", "wss://")):
@@ -335,7 +339,9 @@ class MoonrakerSubscriber:
         publish_execution: bool = False,
         connect: ConnectFunction = connect_with_websocket_client,
         read_timeout_seconds: float = 2.0,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        self._clock = clock
         self.settings = settings or WebSocketSettings(enabled=True)
         self.settings.validate()
         self._url = url
@@ -373,10 +379,16 @@ class MoonrakerSubscriber:
         self._connected = True
         try:
             connection.send(self._subscribe_text())
+            heard = self._clock()
             while not self._stop.is_set():
                 text = connection.recv()
+                limit = self.settings.silence_timeout_seconds
                 if text is None:
+                    # a host that lost its power never closes the socket: Moonraker notifies all the time, so silence is a loss
+                    if limit > 0 and self._clock() - heard > limit:
+                        raise ConnectionError(f"no message for {limit:g} seconds")
                     continue
+                heard = self._clock()
                 if len(text) > MAX_MESSAGE_BYTES:
                     _LOG.warning("a websocket message of %d bytes was ignored", len(text))
                     continue

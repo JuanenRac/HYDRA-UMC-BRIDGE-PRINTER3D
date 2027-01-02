@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A printer that goes silent is no longer shown as printing:** with the websocket on, no message for `silence_timeout_seconds` (30 by default, 0 turns it off) counts as a lost connection. Tested with a fake socket, never with a printer.
+- **A confirmation that the bed is empty, if you want it:** with `[gate] require_bed_clear = true` a `cmd/start` needs `"bed_clear": true`. Off by default.
+- **A command that was not answered in time says so:** the answer states that it may have been carried out, instead of only `Moonraker unreachable`.
+- **An ABORT on `cmd/job` is always answered with its own text:** it no longer depends on the key it carries, on the key store or on the printer.
+- **Endless ages are refused:** `max_age_seconds` of the cell file and `reconnect_seconds` set to `inf` or `nan` stop the service at load.
+- A file name that is not a valid G-code name is refused before it is used against Moonraker.
 - **A stop that arrives late still stops:** with signed commands on, an ABORT whose signature is good is acted on even after it has expired, and each one is logged as a warning that starts with `AUDIT`; any other expired job and a bad signature are refused as before. This comes with the SDK release 0.8.0.4: every reference to HYDRA-UMC-SDK in this repository names the tag v0.8.0.4. Tested with fakes, never with a machine.
 - **The signed commands switch is obeyed:** with `HYDRA_UMC_PRINTER3D_SIGNED_COMMANDS=yes` every `cmd/job` must be signed with the key in `HYDRA_UMC_PRINTER3D_COMMAND_KEY_FILE`, and without a usable key the bridge does not start. Before, the switch was accepted and unsigned jobs still ran. It stays off by default.
 - Repository structure: the number of automated tests shown in the tree and in the picture is the current one (363).
